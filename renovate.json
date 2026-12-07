@@ -33,6 +33,10 @@
     "gomodTidy",
     "gomodUpdateImportPaths"
   ],
+  "description": "constraints.npm: Renovate writes package-lock.json with npm 11, the major the Node.js of .nvmrc bundles and the release job runs. Without it Renovate takes the newest npm, and npm 12 up to 12.2.3 refuses the registry tarball of every package with bundleDependencies (npm itself, which semantic-release 26 pulls in) with EALLOWREMOTE while it writes a lockfile (npm/cli#9800), so the PR arrives without its lockfile (PR #229). Move it with the Node.js update that bundles npm 12.",
+  "constraints": {
+    "npm": "^11"
+  },
   "packageRules": [
     {
       "description": "Go version: group all Go version updates together to keep them in sync (go.mod, GO_VERSION in workflows, release-template.hbs)",
@@ -279,16 +283,6 @@
       "automerge": true
     },
     {
-      "description": "conventional-changelog-conventionalcommits >=10.4.0 requires conventional-changelog-writer@9, but @semantic-release/release-notes-generator (stable) still bundles writer@8 and fails in generateNotes. Remove this cap once release-notes-generator@15 (writer@9) is stable and adopted.",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchPackageNames": [
-        "conventional-changelog-conventionalcommits"
-      ],
-      "allowedVersions": "<10.4.0"
-    },
-    {
       "description": "npm: require manual review for major updates",
       "matchManagers": [
         "npm"
@@ -364,16 +358,6 @@
         "dependencies",
         "major-update"
       ]
-    },
-    {
-      "description": "The Node.js 26 binary exits with code 127 on the self-hosted runner image (setup-node 'Node installation failed', main runs of 2026-11-08), which broke every release while the workflow used 'lts/*'. Cause not analyzed yet. Remove this cap once Node 26 starts on the runner image.",
-      "matchManagers": [
-        "nvm"
-      ],
-      "matchPackageNames": [
-        "node"
-      ],
-      "allowedVersions": "<26"
     },
     {
       "description": "npm devDependencies and the Node.js version (release tooling like semantic-release) are not production code: use 'chore'",

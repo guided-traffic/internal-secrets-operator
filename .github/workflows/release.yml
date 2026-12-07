@@ -852,16 +852,26 @@ jobs:
             echo "⚠️ Coverage badge not found, using existing file"
           fi
 
-      # Pinned in .nvmrc (Renovate-managed). "lts/*" moved to Node 26 when it
-      # became LTS, and that binary does not run on the self-hosted runner
-      # image (exit code 127), which broke every release.
+      # Node.js 26 links libatomic.so.1, which the self-hosted runner image
+      # does not ship: without it the binary exits with code 127 ("Node
+      # installation failed"). semantic-release 26 requires Node >= 26.13.
+      - name: Install the shared library the pinned Node.js loads
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libatomic1
+
+      # Pinned in .nvmrc (Renovate-managed), not "lts/*", so a new LTS does
+      # not reach this job without a pull request.
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
 
+      # npm ci, not npm install: the release runs the exact tree of
+      # package-lock.json, so no newer transitive dependency slips in here.
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
         run: npm audit signatures

@@ -247,8 +247,16 @@ coverage report (sticky PR comment with delta vs main).
 the GitHub App `guided-traffic-automation`, minted per job from the secrets
 `APP_CLIENT_ID` + `APP_PRIVATE_KEY` and scoped to this repository, so
 follow-up workflows trigger). The Node.js version for this job is pinned in
-[.nvmrc](.nvmrc). This job runs only on main, so a broken release toolchain
-does not show up in PR checks.
+[.nvmrc](.nvmrc) (Node 26: semantic-release 26 requires >= 26.13; the job
+installs `libatomic1` first, which the Node 26 binary loads and the runner
+image lacks), and the job installs the exact tree of `package-lock.json` with
+`npm ci`. [package.json](package.json) pins no
+`@semantic-release/commit-analyzer` or `@semantic-release/release-notes-generator`:
+semantic-release loads plugins from the project root, so a pin there would
+shadow the versions semantic-release ships and bring a
+`conventional-changelog-writer` the `conventionalcommits` preset cannot
+render with ("Missing helper" in generateNotes). This job runs only on main,
+so a broken release toolchain does not show up in PR checks.
 
 **On the published GitHub Release** (`build.yml`): multi-tag image build
 (`<version>`, `<major>.<minor>`, `<major>`, `sha`, `latest`; linux/amd64) →
@@ -276,9 +284,15 @@ configuration is [renovate.json](renovate.json).
   get GitHub auto-merge (squash) and land as soon as all required checks
   pass. Other majors are labeled `major-update` and wait for review. A
   Node.js major in `.nvmrc` needs that review most, because no PR check
-  exercises the release job. Node 26 is capped (`allowedVersions: "<26"`)
-  because its binary does not start on the runner image. Security updates (GitHub alerts and OSV)
+  exercises the release job. Security updates (GitHub alerts and OSV)
   automerge as well.
+- **npm for lockfiles:** `constraints.npm` holds Renovate's npm at `^11`, the
+  major the Node.js of `.nvmrc` bundles. npm 12 up to 12.2.3 refuses the
+  registry tarball of a package with `bundleDependencies` (npm itself, which
+  semantic-release 26 pulls in) with `EALLOWREMOTE` while it writes a
+  lockfile ([npm/cli#9800](https://github.com/npm/cli/issues/9800)), and the
+  PR then arrives with `package.json` alone. Move it with the Node.js update
+  that bundles npm 12.
 - **Lookups that avoid the GitHub API:** the `aquasecurity` org has an IP
   allow list that rejects the App token from the self-hosted runner, so
   `aquasecurity/trivy-action` resolves through `git-tags` and the Trivy

@@ -807,9 +807,41 @@ jobs:
         if: always()
         run: docker rmi internal-secrets-operator:scan-${{ github.sha }} || true
 
+  # The release job runs only on main. This job runs the same toolchain on every
+  # pull request, so an update that breaks it (package.json, package-lock.json,
+  # .nvmrc) is stopped before Renovate automerges it.
+  release-tooling:
+    name: Release Tooling
+    runs-on: self-hosted
+    # Runs npm packages nobody has reviewed yet: read-only token, and none left
+    # in the checkout.
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # See the semantic-release job: the Node.js 26 binary needs libatomic.so.1.
+      - name: Install the shared library the pinned Node.js loads
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libatomic1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Run the release toolchain without releasing
+        run: .github/scripts/release-check.sh
+
   semantic-release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [malware-scan, container-malware-scan, gosec, govulncheck, linter, cyclomatic-complexity, unit-tests, integration-tests, e2e-tests, coverage-report]
+    needs: [malware-scan, container-malware-scan, gosec, govulncheck, linter, cyclomatic-complexity, unit-tests, integration-tests, e2e-tests, coverage-report, release-tooling]
     name: Semantic Release
     runs-on: self-hosted
     permissions:

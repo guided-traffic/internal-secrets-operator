@@ -2,14 +2,14 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
-    ":semanticCommits",
-    ":automergeDigest"
+    ":semanticCommits"
   ],
   "schedule": ["at any time"],
   "timezone": "Europe/Berlin",
   "labels": [
     "dependencies"
   ],
+  "automerge": true,
   "platformAutomerge": true,
   "automergeType": "pr",
   "automergeStrategy": "squash",
@@ -33,11 +33,31 @@
     "gomodTidy",
     "gomodUpdateImportPaths"
   ],
-  "description": "constraints.npm: Renovate writes package-lock.json with npm 11, the major the Node.js of .nvmrc bundles and the release job runs. Without it Renovate takes the newest npm, and npm 12 up to 12.2.3 refuses the registry tarball of every package with bundleDependencies (npm itself, which semantic-release 26 pulls in) with EALLOWREMOTE while it writes a lockfile (npm/cli#9800), so the PR arrives without its lockfile (PR #229). Move it with the Node.js update that bundles npm 12.",
+  "description": "constraints.npm: Renovate writes package-lock.json with npm 11, the major the Node.js of .nvmrc bundles and the release job runs. Without it Renovate takes the newest npm, and npm 12 up to 12.2.3 refuses the registry tarball of every package with bundleDependencies (npm itself, which semantic-release 26 pulls in) with EALLOWREMOTE while it writes a lockfile (npm/cli#9800), so the PR arrives without its lockfile (PR #229). Move it by hand once Node.js bundles npm 12; the package rule for renovate-config keeps Renovate from doing it earlier.",
   "constraints": {
     "npm": "^11"
   },
   "packageRules": [
+    {
+      "description": "Majors automerge like every other update once the required checks pass; the label only makes them easy to find",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "labels": [
+        "dependencies",
+        "major-update"
+      ]
+    },
+    {
+      "description": "Never update constraints.npm: it follows the npm that the Node.js of .nvmrc bundles, not the newest npm. No check runs Renovate's own npm, so the PR is green and would automerge although it breaks every later lockfile update (PR #242)",
+      "matchManagers": [
+        "renovate-config"
+      ],
+      "matchDepNames": [
+        "npm"
+      ],
+      "enabled": false
+    },
     {
       "description": "Go version: group all Go version updates together to keep them in sync (go.mod, GO_VERSION in workflows, release-template.hbs)",
       "matchDatasources": [
@@ -58,31 +78,6 @@
       "groupSlug": "go-version"
     },
     {
-      "description": "Go version: automerge minor and patch updates after CI passes",
-      "matchDatasources": [
-        "golang-version"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "Go version: require manual review for major updates",
-      "matchDatasources": [
-        "golang-version"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
-    },
-    {
       "description": "Go modules: indirect deps stay disabled (Renovate's gomod default); a vulnerability in one still yields its own [SECURITY] PR via osvVulnerabilityAlerts. Never add enabled:false for indirect deps: Renovate re-enables a dep for a vulnerability alert only when it is disabled by default, not by a package rule. This group is dormant until indirect updates are enabled",
       "matchManagers": [
         "gomod"
@@ -92,149 +87,6 @@
       ],
       "groupName": "Go indirect modules",
       "groupSlug": "go-indirect-modules"
-    },
-    {
-      "description": "Go modules: automerge indirect minor and patch updates after CI passes (dormant while indirect deps stay disabled)",
-      "matchManagers": [
-        "gomod"
-      ],
-      "matchDepTypes": [
-        "indirect"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "Go modules: require manual review for indirect major updates (dormant while indirect deps stay disabled)",
-      "matchManagers": [
-        "gomod"
-      ],
-      "matchDepTypes": [
-        "indirect"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
-    },
-    {
-      "description": "Go modules: automerge minor and patch updates after CI passes (direct only)",
-      "matchManagers": [
-        "gomod"
-      ],
-      "matchDepTypes": [
-        "require"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "Go modules: require manual review for major updates (direct only)",
-      "matchManagers": [
-        "gomod"
-      ],
-      "matchDepTypes": [
-        "require"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
-    },
-    {
-      "description": "Docker base images (non-Go): automerge minor and patch updates",
-      "matchManagers": [
-        "dockerfile"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "Docker base images: require manual review for major updates",
-      "matchManagers": [
-        "dockerfile"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
-    },
-    {
-      "description": "GitHub Actions: automerge minor and patch updates",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "GitHub Actions: automerge major updates",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": true,
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
-    },
-    {
-      "description": "Helm charts: automerge minor and patch updates",
-      "matchManagers": [
-        "helm-values",
-        "helmv3"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "Helm charts: require manual review for major updates",
-      "matchManagers": [
-        "helm-values",
-        "helmv3"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
     },
     {
       "description": "Group Kubernetes-related Go dependencies",
@@ -271,58 +123,6 @@
       ]
     },
     {
-      "description": "npm: automerge minor and patch updates",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "npm: require manual review for major updates",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
-    },
-    {
-      "description": "Custom regex managers (Go version, envtest K8s version, setup-envtest, Makefile tools): automerge minor and patch updates",
-      "matchManagers": [
-        "custom.regex"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "Custom regex managers: require manual review for major updates",
-      "matchManagers": [
-        "custom.regex"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
-    },
-    {
       "description": "Use 'fix' instead of 'chore' for all dependency updates (including major)",
       "matchPackageNames": ["*"],
       "semanticCommitType": "fix"
@@ -333,31 +133,6 @@
         "github-actions"
       ],
       "semanticCommitType": "chore"
-    },
-    {
-      "description": "Node.js for the release tooling (.nvmrc): automerge minor and patch updates",
-      "matchManagers": [
-        "nvm"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "Node.js majors need review: PR CI does not run the semantic-release job, so a new major is first exercised on main",
-      "matchManagers": [
-        "nvm"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
     },
     {
       "description": "npm devDependencies and the Node.js version (release tooling like semantic-release) are not production code: use 'chore'",
@@ -442,7 +217,7 @@
       "versioningTemplate": "semver"
     },
     {
-      "description": "Update Kubernetes version for envtest in Makefile",
+      "description": "Update Kubernetes version for envtest in Makefile, only to versions whose envtest binaries are published",
       "customType": "regex",
       "managerFilePatterns": [
         "/^Makefile$/"
@@ -450,8 +225,8 @@
       "matchStrings": [
         "ENVTEST_K8S_VERSION\\s*=\\s*(?<currentValue>[\\d.]+)"
       ],
-      "depNameTemplate": "kubernetes/kubernetes",
-      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "envtest-kubernetes",
+      "datasourceTemplate": "custom.envtest",
       "versioningTemplate": "semver",
       "extractVersionTemplate": "^v(?<version>.*)"
     },
@@ -486,5 +261,15 @@
       "gomodTidy",
       "gomodUpdateImportPaths"
     ]
+  },
+  "customDatasources": {
+    "envtest": {
+      "description": "The index setup-envtest downloads from. A Kubernetes release appears here days after kubernetes/kubernetes publishes it",
+      "defaultRegistryUrlTemplate": "https://raw.githubusercontent.com/kubernetes-sigs/controller-tools/HEAD/envtest-releases.yaml",
+      "format": "yaml",
+      "transformTemplates": [
+        "{\"releases\": [$keys(releases).{\"version\": $}]}"
+      ]
+    }
   }
 }

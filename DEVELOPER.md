@@ -208,6 +208,7 @@ Three watches per replicator:
 | Complexity | `make cyclo` | gocyclo, threshold 15, tests excluded |
 | Security scan | `make gosec` | gosec |
 | Vulnerabilities | `make vuln` | govulncheck |
+| Release tooling | `make release-check` | `npm ci`, `npm audit signatures`, semantic-release dry run; publishes nothing |
 
 Lint and security tools (golangci-lint, gosec, govulncheck, gocyclo) and
 setup-envtest are pinned once in the "Tool Versions" block at the top of the
@@ -238,7 +239,16 @@ feeds the badge and a PR comment).
 ClamAV malware scan, unit tests, gosec, govulncheck, golangci-lint, gocyclo
 (≤ 15), integration tests (envtest), E2E (Kind v1.33.4 + Helm install +
 `make test-e2e`), Trivy container scan (CRITICAL/HIGH gate), combined
-coverage report (sticky PR comment with delta vs main).
+coverage report (sticky PR comment with delta vs main), release tooling.
+
+The `Release Tooling` job runs
+[release-check.sh](.github/scripts/release-check.sh) (locally:
+`make release-check`): `npm ci` and `npm audit signatures` as in the release
+job, then a `semantic-release` dry run that renders release notes in a
+throwaway clone, with the Node.js of `.nvmrc` and a read-only token. The
+publishing calls of `@semantic-release/github` and `@semantic-release/git`
+need write access and are not exercised; the job only loads those two plugins,
+so a defect in them still shows up first on main.
 
 **On push to main additionally:** the coverage badge JSON is built and
 `semantic-release` runs — analyzing Conventional Commits, tagging
@@ -255,8 +265,7 @@ image lacks), and the job installs the exact tree of `package-lock.json` with
 semantic-release loads plugins from the project root, so a pin there would
 shadow the versions semantic-release ships and bring a
 `conventional-changelog-writer` the `conventionalcommits` preset cannot
-render with ("Missing helper" in generateNotes). This job runs only on main,
-so a broken release toolchain does not show up in PR checks.
+render with ("Missing helper" in generateNotes).
 
 **On the published GitHub Release** (`build.yml`): multi-tag image build
 (`<version>`, `<major>.<minor>`, `<major>`, `sha`, `latest`; linux/amd64) →
@@ -280,19 +289,28 @@ Renovate runs self-hosted via [renovate.yml](.github/workflows/renovate.yml)
 installation token of the GitHub App `guided-traffic-automation`; the
 configuration is [renovate.json](renovate.json).
 
-- **Automerge:** minor, patch and digest updates (and GitHub Actions majors)
-  get GitHub auto-merge (squash) and land as soon as all required checks
-  pass. Other majors are labeled `major-update` and wait for review. A
-  Node.js major in `.nvmrc` needs that review most, because no PR check
-  exercises the release job. Security updates (GitHub alerts and OSV)
-  automerge as well.
+- **Automerge:** every update, majors included, gets GitHub auto-merge
+  (squash) and lands as soon as all required checks pass. GitHub waits only
+  for the checks listed in the repository ruleset `main`, so a new CI job
+  gates nothing until its name is added there. Majors carry the label
+  `major-update`. To hold a dependency back for review, add a package rule
+  with `"automerge": false`.
+- **Red PRs:** a PR whose checks fail stays open, and Renovate keeps it up to
+  date. The usual case is a new Kubernetes minor: `k8s.io/*` does not compile
+  against the current controller-runtime until controller-runtime releases
+  its own minor for it. That release joins the same group and PR.
 - **npm for lockfiles:** `constraints.npm` holds Renovate's npm at `^11`, the
   major the Node.js of `.nvmrc` bundles. npm 12 up to 12.2.3 refuses the
   registry tarball of a package with `bundleDependencies` (npm itself, which
   semantic-release 26 pulls in) with `EALLOWREMOTE` while it writes a
   lockfile ([npm/cli#9800](https://github.com/npm/cli/issues/9800)), and the
-  PR then arrives with `package.json` alone. Move it with the Node.js update
-  that bundles npm 12.
+  PR then arrives with `package.json` alone. A package rule keeps Renovate
+  from updating the constraint, because no check would catch the breakage.
+  Move it by hand once Node.js bundles npm 12.
+- **envtest Kubernetes version:** `ENVTEST_K8S_VERSION` in the
+  [Makefile](Makefile) follows the index `setup-envtest` downloads from
+  (custom datasource `envtest`), not the Kubernetes releases, whose envtest
+  binaries are published days later.
 - **Lookups that avoid the GitHub API:** the `aquasecurity` org has an IP
   allow list that rejects the App token from the self-hosted runner, so
   `aquasecurity/trivy-action` resolves through `git-tags` and the Trivy
@@ -309,9 +327,9 @@ configuration is [renovate.json](renovate.json).
   which re-enables just that dependency (as for `golang.org/x/net` in #207).
   Never add `enabled: false` for indirect deps to renovate.json: Renovate
   re-enables a dependency for a vulnerability alert only when it is disabled
-  by default, not when a package rule disables it. The indirect group and
-  automerge rules stay in place but dormant, so enabling indirect updates
-  later takes one `enabled: true` rule.
+  by default, not when a package rule disables it. The indirect group rule
+  stays in place but dormant, so enabling indirect updates later takes one
+  `enabled: true` rule.
 - **Makefile tools:** a `# renovate: datasource=go depName=<module>` comment
   above a `<NAME>_VERSION ?=` line puts that pin under Renovate; add one for
   every new tool. These updates use the `chore` commit type.

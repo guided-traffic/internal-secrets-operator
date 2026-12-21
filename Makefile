@@ -2,7 +2,8 @@
 IMG ?= ghcr.io/guided-traffic/internal-secrets-operator:latest
 
 # ENVTEST_K8S_VERSION refers to the version of kubebuilder assets to be downloaded by envtest binary.
-# This is updated by Renovate tracking kubernetes/kubernetes releases.
+# This is updated by Renovate from the index setup-envtest downloads from (custom datasource
+# "envtest" in renovate.json), so a new version only arrives once its binaries are published.
 # We derive ENVTEST_K8S_MINOR (e.g. 1.35.x) to use with setup-envtest, so that if the exact
 # patch version isn't available yet, the latest available patch is used instead.
 ENVTEST_K8S_VERSION = 1.38.0
@@ -206,6 +207,12 @@ coverage-json: ## Generate coverage badge JSON for shields.io.
 	echo "{\"schemaVersion\":1,\"label\":\"coverage\",\"message\":\"$$COVERAGE%\",\"color\":\"$$COLOR\"}" > .github/badges/coverage.json
 	@echo "Badge JSON created at .github/badges/coverage.json"
 	@cat .github/badges/coverage.json
+
+##@ Release tooling
+
+.PHONY: release-check
+release-check: ## Run the release toolchain without releasing (reinstalls node_modules).
+	.github/scripts/release-check.sh
 
 ##@ Security
 
